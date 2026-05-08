@@ -25,5 +25,27 @@
   const root = ReactDOM.createRoot(document.getElementById('app'));
   root.render(<CateringDirectionB />);
 </script>
+
+<script>
+  // Forward in-iframe anchor link clicks to parent so the OUTER page scrolls
+  // to where the target element sits within the iframe.
+  document.addEventListener('click', function(e) {
+    const link = e.target.closest('a[href^="#"]');
+    if (!link) return;
+    const id = link.getAttribute('href').slice(1);
+    if (!id) return;
+    const target = document.getElementById(id);
+    if (!target) return;
+    e.preventDefault();
+    if (window['parentIFrame']) {
+      // iframe-resizer is loaded — use its scroll-to-offset method
+      const offsetTop = target.getBoundingClientRect().top + window.scrollY;
+      window.parentIFrame.scrollToOffset(0, offsetTop);
+    } else {
+      // fallback (page is being viewed standalone, not iframed)
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+</script>
 </body>
 </html>
