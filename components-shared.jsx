@@ -63,7 +63,39 @@ function BarFooter() {
 function InquiryForm({ variant = 'A' }) {
   const cls = variant === 'A' ? 'dirA' : 'dirB';
   const [sent, setSent] = React.useState(false);
-  const submit = (e) => { e.preventDefault(); setSent(true); };
+  const [sending, setSending] = React.useState(false);
+  const [error, setError] = React.useState('');
+  // Sends to Formspree, which emails hello@happylobsterchicago.com.
+  // Submitted in the background (AJAX) because a full-page POST inside the Webflow
+  // iframe would load Formspree's reCAPTCHA page out of the visitor's view.
+  const FORM_ENDPOINT = 'https://formspree.io/f/mwvayqvv';
+  const submit = async (e) => {
+    e.preventDefault();
+    if (sending) return;
+    setSending(true);
+    setError('');
+    try {
+      const res = await fetch(FORM_ENDPOINT, {
+        method: 'POST',
+        body: new FormData(e.currentTarget),
+        headers: { 'Accept': 'application/json' }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) {
+        throw new Error((data.errors && data.errors.map(x => x.message).join(' ')) || data.error || 'Something went wrong.');
+      }
+      setSent(true);
+      if (window.parentIFrame) {
+        // Keep the confirmation in view on the outer Webflow page
+        const el = document.getElementById('inquiry');
+        if (el) window.parentIFrame.scrollToOffset(0, el.getBoundingClientRect().top + window.scrollY);
+      }
+    } catch (err) {
+      setError("Sorry, that didn't go through (" + err.message + "). Please try again or email hello@happylobsterchicago.com.");
+    } finally {
+      setSending(false);
+    }
+  };
 
   if (sent) {
     return (
@@ -77,15 +109,17 @@ function InquiryForm({ variant = 'A' }) {
 
   return (
     <form className="form" onSubmit={submit}>
+      <input type="hidden" name="_subject" value="New Catering inquiry from happylobsterchicago.com" />
+      <input type="hidden" name="source" value="Catering page (happylobsterchicago.com/catering)" />
       <div className="form-grid">
-        <div className="field"><label>Your name</label><input type="text" placeholder="Alex Thompson" defaultValue="" /></div>
-        <div className="field"><label>Company / Host</label><input type="text" placeholder="Acme Inc." /></div>
-        <div className="field"><label>Email</label><input type="email" placeholder="you@company.com" /></div>
-        <div className="field"><label>Phone</label><input type="tel" placeholder="(312) 555-0100" /></div>
-        <div className="field"><label>Event date</label><input type="date" /></div>
-        <div className="field"><label>Guest count</label><input type="number" placeholder="75" min="20" /></div>
+        <div className="field"><label>Your name</label><input type="text" name="name" placeholder="Alex Thompson" defaultValue="" required /></div>
+        <div className="field"><label>Company / Host</label><input type="text" name="company" placeholder="Acme Inc." /></div>
+        <div className="field"><label>Email</label><input type="email" name="email" placeholder="you@company.com" required /></div>
+        <div className="field"><label>Phone</label><input type="tel" name="phone" placeholder="(312) 555-0100" /></div>
+        <div className="field"><label>Event date</label><input type="date" name="date" /></div>
+        <div className="field"><label>Guest count</label><input type="number" name="guests" placeholder="75" min="20" /></div>
         <div className="field"><label>Event type</label>
-          <select defaultValue="">
+          <select name="type" defaultValue="">
             <option value="" disabled>Choose one…</option>
             <option>Corporate / office party</option>
             <option>Wedding</option>
@@ -96,7 +130,7 @@ function InquiryForm({ variant = 'A' }) {
           </select>
         </div>
         <div className="field"><label>Budget range</label>
-          <select defaultValue="">
+          <select name="budget" defaultValue="">
             <option value="" disabled>Ballpark…</option>
             <option>Under $2,500</option>
             <option>$2,500 – $5,000</option>
@@ -105,13 +139,14 @@ function InquiryForm({ variant = 'A' }) {
             <option>Not sure yet</option>
           </select>
         </div>
-        <div className="field full"><label>Venue / address</label><input type="text" placeholder="Where are we rolling up?" /></div>
-        <div className="field full"><label>Tell us about it</label><textarea placeholder="Guests, vibe, dietary restrictions, caviar upgrade — anything we should know." /></div>
+        <div className="field full"><label>Venue / address</label><input type="text" name="venue" placeholder="Where are we rolling up?" /></div>
+        <div className="field full"><label>Tell us about it</label><textarea name="notes" placeholder="Guests, vibe, dietary restrictions, caviar upgrade — anything we should know." /></div>
       </div>
       <div className="form-cta">
         <span className="fine">We respond within one business day. No bots, no waitlists, just your lobster guy.</span>
-        <button type="submit" className="bar-btn bar-btn-primary">Book the bar →</button>
+        <button type="submit" className="bar-btn bar-btn-primary" disabled={sending}>{sending ? 'Sending…' : 'Book the bar →'}</button>
       </div>
+      {error && <p role="status" style={{margin:'14px 0 0', fontFamily:'var(--font-serif)', fontSize:14, color:'#b3261e'}}>{error}</p>}
     </form>
   );
 }
